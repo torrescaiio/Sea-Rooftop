@@ -40,7 +40,10 @@ export default function App() {
     signOut: handleSignOut
   } = useAuth();
 
-  const [activeModule, setActiveModule] = useState<string>("meu_dia");
+  const [activeModule, setActiveModule] = useState<string>(() =>
+    // Aberto pelo favorito do Softcom: vai direto para Vendas, que recebe os dados
+    new URLSearchParams(window.location.search).get("importar") === "softcom" ? "relatorios" : "meu_dia"
+  );
 
   // Ajusta módulo inicial dependendo do cargo do usuário
   useEffect(() => {
