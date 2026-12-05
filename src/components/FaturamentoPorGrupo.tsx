@@ -11,6 +11,9 @@ const FUNDO = "#0A0A0A";
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 const MESES_LONGOS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
+// Vinho tinto, vinhos brancos, rosé e espumantes aparecem juntos como "Vinhos"
+const juntar = (grupo: string) => (/VINHO|ESPUMANTE/.test(grupo) ? "VINHOS" : grupo);
+
 interface Fatia { grupo: string; nome: string; valor: number; cor: string; detalhe?: string }
 
 /** Faturamento de cada grupo do Softcom no mês escolhido, somando todos os vendedores. */
@@ -43,7 +46,7 @@ export default function FaturamentoPorGrupo() {
   // Cores fixas no ano: os 8 grupos que mais faturaram no ano ganham cor; o resto vira "Outros"
   const coresDoAno = useMemo(() => {
     const soma = new Map<string, number>();
-    doAno.forEach(d => d.grupos.forEach(g => soma.set(g.grupo, (soma.get(g.grupo) || 0) + g.valor)));
+    doAno.forEach(d => d.grupos.forEach(g => { const k = juntar(g.grupo); soma.set(k, (soma.get(k) || 0) + g.valor); }));
     const ordem = [...soma.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g);
     return new Map(ordem.slice(0, CORES.length).map((g, i) => [g, CORES[i]]));
   }, [doAno]);
@@ -51,7 +54,7 @@ export default function FaturamentoPorGrupo() {
   const { fatias, total } = useMemo(() => {
     const soma = new Map<string, number>();
     const fonte = mes === "ano" ? doAno : doAno.filter(d => Number(d.periodo.slice(5, 7)) - 1 === mes);
-    fonte.forEach(d => d.grupos.forEach(g => soma.set(g.grupo, (soma.get(g.grupo) || 0) + g.valor)));
+    fonte.forEach(d => d.grupos.forEach(g => { const k = juntar(g.grupo); soma.set(k, (soma.get(k) || 0) + g.valor); }));
     const principais: Fatia[] = [];
     let outros = 0;
     const nomesOutros: string[] = [];
