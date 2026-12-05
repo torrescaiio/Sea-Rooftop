@@ -145,7 +145,7 @@ export async function salvarPacoteSoftcom(bruto: any): Promise<{ periodo: string
   for (const r of existentes) if (!gravados.has(r.id)) await appDb.delete(COL_GARCOM, r.id);
   const total = Math.round(p.garcons.reduce((s: number, g: any) => s + g.total, 0) * 100) / 100;
   await appDb.set(COL_PERIODO, p.periodo, {
-    periodo: p.periodo, totalCasa: numero(p.totalCasa) || total, fonte: "softcom",
+    periodo: p.periodo, totalCasa: numero(p.totalCasa) || total, fonte: "softcom", porGrupo: somarGrupos([...porChave.values()]),
     coletadoEm: texto(p.coletadoEm, 40) || agora, createdAt: agora,
   });
   return { periodo: p.periodo, vendedores: porChave.size, total };
@@ -185,9 +185,54 @@ export async function importarPlanilhaAntiga(ano: number): Promise<string[]> {
     totais.set(g.periodo, (totais.get(g.periodo) || 0) + g.total);
   }
   for (const [periodo, total] of totais) {
-    await appDb.set(COL_PERIODO, periodo, { periodo, totalCasa: Math.round(total * 100) / 100, fonte: "planilha", coletadoEm: agora, createdAt: agora });
+    const porGrupo = somarGrupos([...grupos.values()].filter(g => g.periodo === periodo));
+    await appDb.set(COL_PERIODO, periodo, { periodo, totalCasa: Math.round(total * 100) / 100, fonte: "planilha", porGrupo, coletadoEm: agora, createdAt: agora });
   }
   return [...totais.keys()].sort();
+}
+
+// ---- Faturamento por grupo do Softcom (todos os vendedores somados) ----
+export interface GrupoMes { grupo: string; valor: number; quantidade: number }
+
+const somarGrupos = (registros: { itens: ItemVenda[] }[]): GrupoMes[] => {
+  const m = new Map<string, GrupoMes>();
+  for (const r of registros) for (const i of r.itens || []) {
+    const g = (i.grupo || "SEM GRUPO").trim().toUpperCase();
+    const atual = m.get(g) || { grupo: g, valor: 0, quantidade: 0 };
+    atual.valor += Number(i.valor) || 0; atual.quantidade += Number(i.quantidade) || 0;
+    m.set(g, atual);
+  }
+  return [...m.values()].map(x => ({ ...x, valor: Math.round(x.valor * 100) / 100 })).sort((a, b) => b.valor - a.valor);
+};
+
+/** Nome do grupo para exibir ("BEBIDAS NÃO ALCOLICAS" -> "Bebidas não alcoólicas"). */
+export const nomeGrupo = (g: string) => {
+  const fixos: Record<string, string> = {
+    TAXAS: "Couvert (taxas)", "BEBIDAS NÃO ALCOLICAS": "Bebidas não alcoólicas", PORCOES: "Porções",
+    "VINHO ROSÉ": "Vinho rosé", "MENU EVENTO": "Menu evento", "HAPPY HOUR": "Happy hour",
+  };
+  if (fixos[g]) return fixos[g];
+  const s = g.toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+/**
+ * Faturamento por grupo em cada mês. Usa o resumo gravado em vendas_periodo;
+ * meses antigos sem resumo são calculados a partir de vendas_garcom e o resumo é gravado.
+ */
+export async function carregarGruposPorMes(): Promise<{ periodo: string; grupos: GrupoMes[]; total: number }[]> {
+  const periodos = (await appDb.getAll(COL_PERIODO)) as any[];
+  const faltando = periodos.filter(p => !Array.isArray(p.porGrupo));
+  if (faltando.length) {
+    const regs = (await appDb.getAll(COL_GARCOM)) as RegistroVendas[];
+    for (const p of faltando) {
+      p.porGrupo = somarGrupos(regs.filter(r => r.periodo === p.periodo));
+      try { await appDb.update(COL_PERIODO, p.id, { porGrupo: p.porGrupo }); } catch { /* sem permissão de gravar: só exibe */ }
+    }
+  }
+  return periodos
+    .map(p => ({ periodo: p.periodo as string, grupos: p.porGrupo as GrupoMes[], total: (p.porGrupo as GrupoMes[]).reduce((s, g) => s + g.valor, 0) }))
+    .sort((a, b) => a.periodo.localeCompare(b.periodo));
 }
 
 // ---- KPIs ----

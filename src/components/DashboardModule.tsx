@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { appDb } from "../firebase";
+import { useAuth } from "../context/AuthContext";
+import FaturamentoPorGrupo from "./FaturamentoPorGrupo";
 import { 
   BarChart, 
   Bar, 
@@ -27,6 +29,7 @@ import {
 } from "lucide-react";
 
 export default function DashboardModule() {
+  const { isAdmin } = useAuth();
   const [equipe, setEquipe] = useState<any[]>([]);
   const [checklist, setChecklist] = useState<any[]>([]);
   const [ocorrencias, setOcorrencias] = useState<any[]>([]);
@@ -191,6 +194,9 @@ export default function DashboardModule() {
           Resumo em tempo real do ecossistema • Sea Rooftop
         </p>
       </div>
+
+      {/* Faturamento por grupo do Softcom (só gerência) */}
+      {isAdmin && <FaturamentoPorGrupo />}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
         
