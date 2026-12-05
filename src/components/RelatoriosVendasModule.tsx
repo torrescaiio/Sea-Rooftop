@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { BarChart3, RefreshCw, Link2, Copy, Check, Download, ChevronDown, ChevronUp, TrendingUp, TrendingDown, Minus, AlertCircle, CheckCircle2 } from "lucide-react";
 import { appDb } from "../firebase";
 import { useAuth } from "../context/AuthContext";
+import MetasVendas from "./MetasVendas";
 import {
   RegistroVendas, Periodo, Resumo, COL_GARCOM, COL_PERIODO, ORIGEM_SOFTCOM, CATEGORIAS, FORA_DO_RANKING,
   resumir, salvarPacoteSoftcom, importarPlanilhaAntiga, brl, brl0, pct, nomeMes, periodoAnterior,
@@ -425,6 +426,9 @@ export default function RelatoriosVendasModule() {
               </p>
             )}
           </div>
+
+          {/* Metas */}
+          <MetasVendas registros={registros} podeEditar={isAdmin} />
 
           {/* Mix por categoria */}
           <div className={card}>
